@@ -53,6 +53,13 @@ object L {
     }
     fun wait(s: Int) = pick("حاول بعد $s ثانية", "Try again in $s s", "Erneut versuchen in $s s")
     fun handover(n: String) = pick("تسليم الشحنة إلى $n؟", "Hand the parcel over to $n?", "Paket an $n übergeben?")
+    fun dhlReady(n: String) = pick(
+        "$n — دي إتش إل أكدت التسليم، اضغط لتأكيدها",
+        "$n — DHL confirmed delivery, tap to confirm",
+        "$n — DHL hat die Zustellung bestätigt, zum Bestätigen tippen"
+    )
+    fun dhlFound(n: Int) = pick("تم العثور على $n شحنة جاهزة", "$n parcel(s) ready", "$n Paket(e) bereit")
+    fun dhlQuota(n: Int) = pick("المتبقي اليوم: $n من 220", "Left today: $n of 220", "Heute übrig: $n von 220")
 
     private val map: Map<String, Array<String>> = mapOf(
         "تأكيد" to arrayOf("Confirm", "Bestätigen"),
@@ -189,7 +196,43 @@ object L {
         "متابعة" to arrayOf("Continue", "Weiter"),
         "فصل المزامنة عن هذا الجوال" to arrayOf("Disconnect sync from this phone", "Sync von diesem Handy trennen"),
         "تم الفصل" to arrayOf("Disconnected", "Getrennt"),
-        "تخطي (بدون مزامنة)" to arrayOf("Skip (no sync)", "Überspringen (ohne Sync)")
+        "تخطي (بدون مزامنة)" to arrayOf("Skip (no sync)", "Überspringen (ohne Sync)"),
+
+        "فحص DHL تلقائي" to arrayOf("Automatic DHL check", "Automatische DHL-Prüfung"),
+        "مفعّل" to arrayOf("On", "An"),
+        "غير مفعّل" to arrayOf("Off", "Aus"),
+        "التحقق التلقائي من DHL" to arrayOf("Automatic DHL check", "Automatische DHL-Prüfung"),
+        "إذا سلّم أحد الموظفين شحنة لصاحبها ونسي الضغط على تم التسليم، يتحقق التطبيق كل فترة هل DHL نفسها تقول إن الشحنة وصلت، وإذا كانت كذلك يظهر عليها علامة واضحة بانتظار تأكيدك بضغطة زر تم التسليم." to arrayOf(
+            "If a worker hands a parcel to its owner and forgets to tap \"Mark as delivered\", the app periodically checks whether DHL itself already shows the parcel as delivered. If so, a clear badge appears on it, waiting for you to confirm with the \"Mark as delivered\" button.",
+            "Wenn ein Mitarbeiter ein Paket übergibt und vergisst, auf „Als übergeben markieren“ zu tippen, prüft die App regelmäßig, ob DHL das Paket selbst schon als zugestellt zeigt. Falls ja, erscheint eine deutliche Markierung, die auf deine Bestätigung über den Button „Als übergeben markieren“ wartet."
+        ),
+        "يحتاج هذا مفتاح API مجاني من موقع DHL للمطورين (تسجيل فوري بدون تكلفة)." to arrayOf(
+            "This needs a free API key from the DHL developer site (instant sign-up, no cost).",
+            "Dafür wird ein kostenloser API-Schlüssel von der DHL-Entwicklerseite benötigt (sofortige, kostenlose Registrierung)."
+        ),
+        "عند التفعيل، يُرسل رقم تتبع كل شحنة بانتظار الاستلام إلى خوادم DHL دورياً للتحقق من حالتها." to arrayOf(
+            "When enabled, every waiting parcel's tracking number is sent to DHL's servers periodically to check its status.",
+            "Bei Aktivierung wird die Sendungsnummer jedes wartenden Pakets regelmäßig an die DHL-Server gesendet, um dessen Status zu prüfen."
+        ),
+        "فتح موقع DHL للمطورين (developer.dhl.com)" to arrayOf(
+            "Open the DHL developer site (developer.dhl.com)",
+            "DHL-Entwicklerseite öffnen (developer.dhl.com)"
+        ),
+        "مفتاح DHL API" to arrayOf("DHL API key", "DHL-API-Schlüssel"),
+        "تحقق من DHL الآن" to arrayOf("Check DHL now", "Jetzt bei DHL prüfen"),
+        "لا جديد من DHL الآن" to arrayOf("Nothing new from DHL right now", "Gerade nichts Neues von DHL"),
+        "أضف مفتاح DHL API من الإعدادات أولاً" to arrayOf(
+            "Add a DHL API key in Settings first",
+            "Füge zuerst einen DHL-API-Schlüssel in den Einstellungen hinzu"
+        ),
+        "أكّدت DHL التسليم" to arrayOf("DHL confirms delivered", "DHL bestätigt Zustellung"),
+        "DHL تقول إن هذه الشحنة وصلت بالفعل — اضغط تأكيد التسليم إن كان صحيحاً" to arrayOf(
+            "DHL says this parcel has already arrived — tap confirm if that's right",
+            "DHL sagt, dieses Paket sei bereits angekommen — tippe zur Bestätigung, falls das stimmt"
+        ),
+        "تأكيد التسليم (أكّدته DHL)" to arrayOf("Confirm delivery (DHL confirmed)", "Zustellung bestätigen (von DHL bestätigt)"),
+        "جاهزة للتسليم" to arrayOf("Ready to confirm", "Bereit zur Bestätigung"),
+        "إشعارات DHL" to arrayOf("DHL notifications", "DHL-Benachrichtigungen")
     )
 }
 

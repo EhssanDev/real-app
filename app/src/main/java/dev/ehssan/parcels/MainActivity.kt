@@ -1,5 +1,6 @@
 package dev.ehssan.parcels
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
@@ -7,11 +8,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.text.Editable
@@ -31,6 +34,7 @@ import android.widget.ScrollView
 import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -95,6 +99,7 @@ class MainActivity : Activity() {
     private var homeQuery = ""
     private var homeRefresh: (() -> Unit)? = null
     private var syncState = ""
+    private var pendingOpenId = 0L
     private lateinit var rootView: FrameLayout
 
     private var draft = Draft()
@@ -247,6 +252,41 @@ class MainActivity : Activity() {
         showHome()
         showLock()
         if (Sync.enabled(this)) startSync() else if (!Sync.skipped(this)) showSyncSetup(false)
+        requestNotifPermission()
+        if (Dhl.enabled(this)) DhlWorker.schedule(this)
+        pendingOpenId = intent?.getLongExtra("open_parcel", 0L) ?: 0L
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val id = intent?.getLongExtra("open_parcel", 0L) ?: 0L
+        if (id == 0L) return
+        if (locked) pendingOpenId = id else showDetail(id)
+    }
+
+    private fun requestNotifPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            @Suppress("DEPRECATION")
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 71)
+        }
+    }
+
+    private fun checkDhlNow(showToast: Boolean) {
+        if (!Dhl.enabled(this)) {
+            if (showToast) toast("أضف مفتاح DHL API من الإعدادات أولاً")
+            return
+        }
+        Thread {
+            val found = Dhl.checkPending(this, db)
+            for (p in found) Sync.push(this, p)
+            runOnUiThread {
+                for (p in found) Notify.deliveredByDhl(this, p)
+                if (found.isNotEmpty()) homeRefresh?.invoke()
+                if (showToast) toast(if (found.isEmpty()) "لا جديد من DHL الآن" else L.dhlFound(found.size))
+            }
+        }.start()
     }
 
     override fun onDestroy() {
@@ -271,12 +311,23 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun afterUnlock() {
+        locked = false
+        val id = pendingOpenId
+        if (id != 0L) {
+            pendingOpenId = 0L
+            showDetail(id)
+        } else {
+            checkDhlNow(false)
+        }
+    }
+
     private fun showLock() {
         locked = true
         if (!Pin.isSet(this)) {
-            lock.showSetup(false, { locked = false }, null)
+            lock.showSetup(false, { afterUnlock() }, null)
         } else {
-            lock.showUnlock("افتح Mina's Kiosk DHL", true, false, { locked = false }, null, true)
+            lock.showUnlock("افتح Mina's Kiosk DHL", true, false, { afterUnlock() }, null, true)
         }
     }
 
@@ -387,7 +438,8 @@ class MainActivity : Activity() {
             val od = w.count { (System.currentTimeMillis() - it.created) / DAY >= warnDays() }
             sub.text = L.waiting(w.size, od)
             sub.setTextColor(if (od > 0) red else textSub)
-            val shown = Search.filter(db.all(homeTab == 1), homeQuery)
+            var shown = Search.filter(db.all(homeTab == 1), homeQuery)
+            if (homeTab == 0) shown = shown.sortedByDescending { it.dhlDelivered > 0 }
             adapter.set(shown)
             empty.text = L.t(if (homeQuery.isNotBlank()) "لا نتائج مطابقة" else "لا توجد شحنات")
             empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
@@ -466,6 +518,12 @@ class MainActivity : Activity() {
             name.maxLines = 1
             name.ellipsize = TextUtils.TruncateAt.END
             col.addView(name)
+            if (p.delivered == 0L && p.dhlDelivered > 0L) {
+                val badge = label("✓ " + L.t("أكّدت DHL التسليم"), 12f, dark, true)
+                badge.background = rounded(green, 8)
+                badge.setPadding(dp(8), dp(3), dp(8), dp(3))
+                col.addView(badge, lin(WRAP, WRAP).also { it.topMargin = dp(4) })
+            }
             if (p.tracking.isNotEmpty()) {
                 val tr = label(p.tracking, 12f, textSub)
                 tr.textDirection = View.TEXT_DIRECTION_LTR
@@ -982,9 +1040,16 @@ class MainActivity : Activity() {
         }
         col.addView(info, lin(MATCH, WRAP).also { it.topMargin = dp(14) })
 
+        if (p.delivered == 0L && p.dhlDelivered > 0L) {
+            val dhlNote = label("✓ " + L.t("DHL تقول إن هذه الشحنة وصلت بالفعل — اضغط تأكيد التسليم إن كان صحيحاً"), 13f, dark, true)
+            dhlNote.background = rounded(green, 12)
+            dhlNote.setPadding(dp(14), dp(10), dp(14), dp(10))
+            col.addView(dhlNote, lin(MATCH, WRAP).also { it.topMargin = dp(14) })
+        }
+
         // actions
         if (p.delivered == 0L) {
-            col.addView(primary("تم التسليم") {
+            col.addView(primary(if (p.dhlDelivered > 0L) "تأكيد التسليم (أكّدته DHL)" else "تم التسليم") {
                 AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                     .msg(L.handover(p.name))
                     .setPositiveButton(L.t("تسليم")) { _, _ ->
@@ -1073,6 +1138,9 @@ class MainActivity : Activity() {
         })
         col.addView(settingRow("مزامنة الكشك", if (Sync.enabled(this)) Sync.kiosk(this) + " · " + L.t(syncState) else L.t("غير مفعّلة")) {
             showSyncSetup(true)
+        })
+        col.addView(settingRow("فحص DHL تلقائي", if (Dhl.enabled(this)) "مفعّل" else "غير مفعّل") {
+            showDhlSetup()
         })
         col.addView(settingRow("اللغة", L.name()) {
             L.set(this, L.next())
@@ -1195,6 +1263,68 @@ class MainActivity : Activity() {
                 if (fromSettings) showSettings() else showHome()
             }, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
         }
+        setScreen(sv)
+    }
+
+    // ---------- DHL auto-check setup ----------
+
+    private fun showDhlSetup() {
+        backAction = { showSettings() }
+        val sv = ScrollView(this)
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(20), dp(24), dp(20), dp(28))
+        sv.addView(col)
+
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.addView(icon(Ic.BACK, 26, textMain) { showSettings() }, lin(dp(44), dp(44)))
+        head.addView(label("التحقق التلقائي من DHL", 21f, Color.WHITE, true), lin(0, WRAP, 1f))
+        col.addView(head)
+
+        col.addView(
+            label(
+                "إذا سلّم أحد الموظفين شحنة لصاحبها ونسي الضغط على تم التسليم، يتحقق التطبيق كل فترة هل DHL نفسها تقول إن الشحنة وصلت، وإذا كانت كذلك يظهر عليها علامة واضحة بانتظار تأكيدك بضغطة زر تم التسليم.",
+                14f, textSub
+            ).also { it.setPadding(0, dp(12), 0, dp(8)) }
+        )
+        col.addView(
+            label("يحتاج هذا مفتاح API مجاني من موقع DHL للمطورين (تسجيل فوري بدون تكلفة).", 13f, textSub)
+                .also { it.setPadding(0, 0, 0, dp(10)) }
+        )
+        col.addView(secondary("فتح موقع DHL للمطورين (developer.dhl.com)") {
+            skipLock = true
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.dhl.com/api-reference/shipment-tracking")))
+            } catch (e: Exception) {
+                skipLock = false
+            }
+        }, lin(MATCH, WRAP))
+
+        val key = field(col, "مفتاح DHL API", true)
+        key.setText(Dhl.apiKey(this))
+
+        col.addView(primary("حفظ") {
+            val k = key.text.toString().trim()
+            Dhl.setApiKey(this, k)
+            if (k.isNotEmpty()) DhlWorker.schedule(this) else DhlWorker.cancel(this)
+            toast("تم الحفظ")
+            showSettings()
+        }, lin(MATCH, WRAP).also { it.topMargin = dp(20) })
+
+        if (Dhl.enabled(this)) {
+            col.addView(secondary("تحقق من DHL الآن") { checkDhlNow(true) }, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+            col.addView(
+                label(L.dhlQuota(Dhl.remainingToday(this)), 12f, textSub)
+                    .also { it.setPadding(dp(4), dp(10), dp(4), 0) }
+            )
+        }
+
+        col.addView(
+            label("عند التفعيل، يُرسل رقم تتبع كل شحنة بانتظار الاستلام إلى خوادم DHL دورياً للتحقق من حالتها.", 12f, textSub)
+                .also { it.setPadding(dp(4), dp(16), dp(4), 0) }
+        )
         setScreen(sv)
     }
 }

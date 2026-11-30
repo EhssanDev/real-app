@@ -133,7 +133,8 @@ object Sync {
                     doc.getString("shelf") ?: "", doc.getString("note") ?: "",
                     doc.getString("photo") ?: "", doc.getString("label") ?: "",
                     doc.getLong("created") ?: 0L, doc.getLong("delivered") ?: 0L,
-                    gid, doc.getLong("updated") ?: 0L, doc.getString("by") ?: ""
+                    gid, doc.getLong("updated") ?: 0L, doc.getString("by") ?: "",
+                    doc.getLong("dhlDelivered") ?: 0L, 0L
                 )
                 val r = store.upsertRemote(p)
                 if (r != 0) {
@@ -170,6 +171,7 @@ object Sync {
             m["delivered"] = p.delivered
             m["updated"] = p.updated
             m["by"] = p.by
+            m["dhlDelivered"] = p.dhlDelivered
             root(app).collection("parcels").document(p.gid).set(m)
         }
     }
