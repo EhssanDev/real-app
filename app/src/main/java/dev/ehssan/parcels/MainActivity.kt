@@ -275,7 +275,7 @@ class MainActivity : Activity() {
 
     private fun checkDhlNow(showToast: Boolean) {
         if (!Dhl.enabled(this)) {
-            if (showToast) toast("أضف مفتاح DHL API من الإعدادات أولاً")
+            if (showToast) toast("فعّل خاصية فحص DHL من الإعدادات أولاً")
             return
         }
         Thread {
@@ -1290,41 +1290,59 @@ class MainActivity : Activity() {
             ).also { it.setPadding(0, dp(12), 0, dp(8)) }
         )
         col.addView(
-            label("يحتاج هذا مفتاح API مجاني من موقع DHL للمطورين (تسجيل فوري بدون تكلفة).", 13f, textSub)
-                .also { it.setPadding(0, 0, 0, dp(10)) }
+            label(
+                "يعمل هذا الآن بدون أي اشتراك: يفتح التطبيق نفس صفحة تتبع DHL العامة (التي يفتحها زر \"تتبع DHL\") ويقرأ نتيجتها تلقائياً. هذه طريقة غير رسمية وقد تتوقف إذا غيّرت DHL تصميم صفحتها، لكنها لا تحتاج تسجيلاً ولا موافقة من أحد.",
+                13f, textSub
+            ).also { it.setPadding(0, 0, 0, dp(10)) }
         )
-        col.addView(secondary("فتح موقع DHL للمطورين (developer.dhl.com)") {
+
+        val on = Dhl.enabled(this)
+        col.addView((if (on) secondary("إيقاف") { toggleDhl(false) } else primary("تفعيل") { toggleDhl(true) }),
+            lin(MATCH, WRAP).also { it.topMargin = dp(4) })
+
+        if (on) {
+            col.addView(secondary("تحقق من DHL الآن") { checkDhlNow(true) }, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+        }
+
+        col.addView(
+            label(
+                "طلبنا مفتاح API رسمي من DHL وتم رفضه مؤقتاً بسبب كثرة الطلبات عندهم مؤخراً. إذا رغبت لاحقاً بمحاولة الحصول على مفتاح رسمي (أكثر دقة واستقراراً) يمكنك إرسال طلب دعم من موقعهم يشرح استخدامك الفعلي لكشك DHL، ثم لصق المفتاح هنا إن وافقوا:",
+                12f, textSub
+            ).also { it.setPadding(dp(4), dp(18), dp(4), dp(8)) }
+        )
+        col.addView(secondary("فتح صفحة الدعم (support-developer.dhl.com)") {
             skipLock = true
             try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.dhl.com/api-reference/shipment-tracking")))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://support-developer.dhl.com/support/tickets/new")))
             } catch (e: Exception) {
                 skipLock = false
             }
         }, lin(MATCH, WRAP))
 
-        val key = field(col, "مفتاح DHL API", true)
+        val key = field(col, "مفتاح DHL API (اختياري)", true)
         key.setText(Dhl.apiKey(this))
-
-        col.addView(primary("حفظ") {
-            val k = key.text.toString().trim()
-            Dhl.setApiKey(this, k)
-            if (k.isNotEmpty()) DhlWorker.schedule(this) else DhlWorker.cancel(this)
+        col.addView(secondary("حفظ المفتاح") {
+            Dhl.setApiKey(this, key.text.toString().trim())
             toast("تم الحفظ")
-            showSettings()
-        }, lin(MATCH, WRAP).also { it.topMargin = dp(20) })
-
-        if (Dhl.enabled(this)) {
-            col.addView(secondary("تحقق من DHL الآن") { checkDhlNow(true) }, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+            showDhlSetup()
+        }, lin(MATCH, WRAP).also { it.topMargin = dp(8) })
+        if (Dhl.hasApiKey(this)) {
             col.addView(
                 label(L.dhlQuota(Dhl.remainingToday(this)), 12f, textSub)
-                    .also { it.setPadding(dp(4), dp(10), dp(4), 0) }
+                    .also { it.setPadding(dp(4), dp(8), dp(4), 0) }
             )
         }
 
         col.addView(
-            label("عند التفعيل، يُرسل رقم تتبع كل شحنة بانتظار الاستلام إلى خوادم DHL دورياً للتحقق من حالتها.", 12f, textSub)
-                .also { it.setPadding(dp(4), dp(16), dp(4), 0) }
+            label("عند التفعيل، يُفتح رقم تتبع كل شحنة بانتظار الاستلام في صفحة تتبع DHL دورياً للتحقق من حالتها.", 12f, textSub)
+                .also { it.setPadding(dp(4), dp(18), dp(4), 0) }
         )
         setScreen(sv)
+    }
+
+    private fun toggleDhl(on: Boolean) {
+        Dhl.setEnabled(this, on)
+        if (on) DhlWorker.schedule(this) else DhlWorker.cancel(this)
+        showDhlSetup()
     }
 }

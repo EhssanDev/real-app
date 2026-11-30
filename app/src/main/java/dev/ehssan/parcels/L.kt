@@ -210,20 +210,31 @@ object L {
             "This needs a free API key from the DHL developer site (instant sign-up, no cost).",
             "Dafür wird ein kostenloser API-Schlüssel von der DHL-Entwicklerseite benötigt (sofortige, kostenlose Registrierung)."
         ),
-        "عند التفعيل، يُرسل رقم تتبع كل شحنة بانتظار الاستلام إلى خوادم DHL دورياً للتحقق من حالتها." to arrayOf(
-            "When enabled, every waiting parcel's tracking number is sent to DHL's servers periodically to check its status.",
-            "Bei Aktivierung wird die Sendungsnummer jedes wartenden Pakets regelmäßig an die DHL-Server gesendet, um dessen Status zu prüfen."
-        ),
-        "فتح موقع DHL للمطورين (developer.dhl.com)" to arrayOf(
-            "Open the DHL developer site (developer.dhl.com)",
-            "DHL-Entwicklerseite öffnen (developer.dhl.com)"
-        ),
-        "مفتاح DHL API" to arrayOf("DHL API key", "DHL-API-Schlüssel"),
         "تحقق من DHL الآن" to arrayOf("Check DHL now", "Jetzt bei DHL prüfen"),
         "لا جديد من DHL الآن" to arrayOf("Nothing new from DHL right now", "Gerade nichts Neues von DHL"),
-        "أضف مفتاح DHL API من الإعدادات أولاً" to arrayOf(
-            "Add a DHL API key in Settings first",
-            "Füge zuerst einen DHL-API-Schlüssel in den Einstellungen hinzu"
+        "فعّل خاصية فحص DHL من الإعدادات أولاً" to arrayOf(
+            "Turn on the DHL check feature in Settings first",
+            "Aktiviere zuerst die DHL-Prüfung in den Einstellungen"
+        ),
+        "تفعيل" to arrayOf("Turn on", "Aktivieren"),
+        "إيقاف" to arrayOf("Turn off", "Deaktivieren"),
+        "يعمل هذا الآن بدون أي اشتراك: يفتح التطبيق نفس صفحة تتبع DHL العامة (التي يفتحها زر \"تتبع DHL\") ويقرأ نتيجتها تلقائياً. هذه طريقة غير رسمية وقد تتوقف إذا غيّرت DHL تصميم صفحتها، لكنها لا تحتاج تسجيلاً ولا موافقة من أحد." to arrayOf(
+            "This currently works with no sign-up at all: the app opens the same public DHL tracking page the \"Track on DHL\" button opens, and reads the result automatically. This is unofficial and could stop working if DHL changes that page's design, but it needs no registration and no one's approval.",
+            "Das funktioniert derzeit ganz ohne Anmeldung: Die App öffnet dieselbe öffentliche DHL-Tracking-Seite, die der Button „Bei DHL verfolgen“ öffnet, und liest das Ergebnis automatisch aus. Das ist inoffiziell und könnte aufhören zu funktionieren, wenn DHL das Design dieser Seite ändert, braucht aber keine Registrierung und keine Genehmigung."
+        ),
+        "طلبنا مفتاح API رسمي من DHL وتم رفضه مؤقتاً بسبب كثرة الطلبات عندهم مؤخراً. إذا رغبت لاحقاً بمحاولة الحصول على مفتاح رسمي (أكثر دقة واستقراراً) يمكنك إرسال طلب دعم من موقعهم يشرح استخدامك الفعلي لكشك DHL، ثم لصق المفتاح هنا إن وافقوا:" to arrayOf(
+            "We requested an official DHL API key and it was temporarily declined because of a high volume of requests they've been getting lately. If you'd like to try again later for an official key (more accurate and stable), you can submit a support request on their site explaining your actual kiosk use case, then paste the key here if they approve it:",
+            "Wir haben einen offiziellen DHL-API-Schlüssel beantragt, der vorübergehend abgelehnt wurde, da DHL zuletzt sehr viele Anfragen bekommen hat. Falls du später einen offiziellen Schlüssel versuchen möchtest (genauer und stabiler), kannst du über deren Website eine Support-Anfrage stellen, die deinen tatsächlichen Kiosk-Einsatz erklärt, und den Schlüssel hier einfügen, falls er genehmigt wird:"
+        ),
+        "فتح صفحة الدعم (support-developer.dhl.com)" to arrayOf(
+            "Open the support page (support-developer.dhl.com)",
+            "Support-Seite öffnen (support-developer.dhl.com)"
+        ),
+        "مفتاح DHL API (اختياري)" to arrayOf("DHL API key (optional)", "DHL-API-Schlüssel (optional)"),
+        "حفظ المفتاح" to arrayOf("Save key", "Schlüssel speichern"),
+        "عند التفعيل، يُفتح رقم تتبع كل شحنة بانتظار الاستلام في صفحة تتبع DHL دورياً للتحقق من حالتها." to arrayOf(
+            "When enabled, every waiting parcel's tracking number is periodically opened on DHL's tracking page to check its status.",
+            "Bei Aktivierung wird die Sendungsnummer jedes wartenden Pakets regelmäßig auf der DHL-Tracking-Seite geöffnet, um dessen Status zu prüfen."
         ),
         "أكّدت DHL التسليم" to arrayOf("DHL confirms delivered", "DHL bestätigt Zustellung"),
         "DHL تقول إن هذه الشحنة وصلت بالفعل — اضغط تأكيد التسليم إن كان صحيحاً" to arrayOf(
