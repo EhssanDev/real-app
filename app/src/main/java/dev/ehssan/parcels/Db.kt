@@ -24,17 +24,19 @@ class Parcel(
      *  even if nobody has pressed "mark as delivered" in the app yet. 0 = DHL hasn't said so. */
     var dhlDelivered: Long = 0,
     /** Last time we asked DHL about this parcel, so we don't ask again too soon. Local-only, not synced. */
-    var dhlChecked: Long = 0
+    var dhlChecked: Long = 0,
+    /** Marked important/to-keep-an-eye-on by a worker; shared like any other field. */
+    var starred: Boolean = false
 )
 
-class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "parcels.db", null, 3) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "parcels.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE parcels(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, tracking TEXT, " +
                 "shelf TEXT, note TEXT, photo TEXT, label TEXT, created INTEGER, delivered INTEGER, " +
                 "gid TEXT, updated INTEGER DEFAULT 0, addedBy TEXT, " +
-                "dhlDelivered INTEGER DEFAULT 0, dhlChecked INTEGER DEFAULT 0)"
+                "dhlDelivered INTEGER DEFAULT 0, dhlChecked INTEGER DEFAULT 0, starred INTEGER DEFAULT 0)"
         )
     }
 
@@ -56,6 +58,9 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "parcels.db", 
             db.execSQL("ALTER TABLE parcels ADD COLUMN dhlDelivered INTEGER DEFAULT 0")
             db.execSQL("ALTER TABLE parcels ADD COLUMN dhlChecked INTEGER DEFAULT 0")
         }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE parcels ADD COLUMN starred INTEGER DEFAULT 0")
+        }
     }
 
     private fun values(p: Parcel): ContentValues {
@@ -73,6 +78,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "parcels.db", 
         v.put("addedBy", p.by)
         v.put("dhlDelivered", p.dhlDelivered)
         v.put("dhlChecked", p.dhlChecked)
+        v.put("starred", if (p.starred) 1 else 0)
         return v
     }
 
@@ -80,10 +86,10 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "parcels.db", 
         c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "",
         c.getString(4) ?: "", c.getString(5) ?: "", c.getString(6) ?: "", c.getLong(7), c.getLong(8),
         c.getString(9) ?: "", c.getLong(10), c.getString(11) ?: "",
-        c.getLong(12), c.getLong(13)
+        c.getLong(12), c.getLong(13), c.getInt(14) != 0
     )
 
-    private val cols = "id,name,tracking,shelf,note,photo,label,created,delivered,gid,updated,addedBy,dhlDelivered,dhlChecked"
+    private val cols = "id,name,tracking,shelf,note,photo,label,created,delivered,gid,updated,addedBy,dhlDelivered,dhlChecked,starred"
 
     fun insert(p: Parcel): Long = writableDatabase.insert("parcels", null, values(p))
 
@@ -113,7 +119,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "parcels.db", 
         // phone's own "last checked" timestamp so an unrelated remote edit doesn't reset our throttle.
         val p2 = Parcel(
             old.id, p.name, p.tracking, p.shelf, p.note, p.photo, p.label, p.created, p.delivered,
-            p.gid, p.updated, p.by, p.dhlDelivered, old.dhlChecked
+            p.gid, p.updated, p.by, p.dhlDelivered, old.dhlChecked, p.starred
         )
         update(p2)
         return 2
@@ -136,6 +142,15 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "parcels.db", 
         val order = if (delivered) "delivered DESC" else "created DESC"
         val out = ArrayList<Parcel>()
         readableDatabase.rawQuery("SELECT $cols FROM parcels WHERE $where ORDER BY $order", null).use { c ->
+            while (c.moveToNext()) out.add(read(c))
+        }
+        return out
+    }
+
+    /** All starred parcels, waiting or delivered, newest-touched first. */
+    fun starred(): List<Parcel> {
+        val out = ArrayList<Parcel>()
+        readableDatabase.rawQuery("SELECT $cols FROM parcels WHERE starred=1 ORDER BY created DESC", null).use { c ->
             while (c.moveToNext()) out.add(read(c))
         }
         return out

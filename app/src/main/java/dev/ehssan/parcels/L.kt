@@ -60,6 +60,11 @@ object L {
     )
     fun dhlFound(n: Int) = pick("تم العثور على $n شحنة جاهزة", "$n parcel(s) ready", "$n Paket(e) bereit")
     fun dhlQuota(n: Int) = pick("المتبقي اليوم: $n من 220", "Left today: $n of 220", "Heute übrig: $n von 220")
+    fun selectedCount(n: Int) = pick("$n محددة", "$n selected", "$n ausgewählt")
+    fun deleteNConfirm(n: Int) = pick(
+        "حذف $n شحنة نهائياً مع صورها؟", "Delete $n parcel(s) and their photos permanently?",
+        "$n Paket(e) samt Fotos endgültig löschen?"
+    )
 
     private val map: Map<String, Array<String>> = mapOf(
         "تأكيد" to arrayOf("Confirm", "Bestätigen"),
@@ -85,7 +90,10 @@ object L {
         "اكتب اسم الزبون أو رقم الشحنة" to arrayOf("Customer name or tracking number", "Kundenname oder Sendungsnummer"),
         "موجودة" to arrayOf("Waiting", "Vorhanden"),
         "مسلّمة" to arrayOf("Delivered", "Übergeben"),
+        "مفضلة" to arrayOf("Favorites", "Favoriten"),
+        "⭐ مفضلة" to arrayOf("⭐ Favorites", "⭐ Favoriten"),
         "لا توجد شحنات" to arrayOf("No parcels", "Keine Pakete"),
+        "لا توجد شحنات مفضلة" to arrayOf("No favorite parcels yet", "Noch keine favorisierten Pakete"),
         "لا نتائج مطابقة" to arrayOf("No matches", "Keine Treffer"),
         "باركود" to arrayOf("Barcode", "Barcode"),
         "رف" to arrayOf("Shelf", "Regal"),

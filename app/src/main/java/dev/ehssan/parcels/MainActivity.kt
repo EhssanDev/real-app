@@ -59,6 +59,7 @@ class Draft {
     var label = ""
     var gid = ""
     var by = ""
+    var starred = false
     var autoName = ""
     var lines: List<String> = emptyList()
     var status = ""
@@ -98,6 +99,8 @@ class MainActivity : Activity() {
     private var homeTab = 0
     private var homeQuery = ""
     private var homeRefresh: (() -> Unit)? = null
+    private var selectMode = false
+    private val selected = mutableSetOf<Long>()
     private var syncState = ""
     private var pendingOpenId = 0L
     private lateinit var rootView: FrameLayout
@@ -212,6 +215,12 @@ class MainActivity : Activity() {
         deleteFiles(p)
         db.delete(p.id)
         Sync.remove(this, p)
+    }
+
+    private fun toggleStar(p: Parcel) {
+        p.starred = !p.starred
+        touch(p)
+        homeRefresh?.invoke()
     }
 
     private fun startSync() {
@@ -342,6 +351,12 @@ class MainActivity : Activity() {
             moveTaskToBack(true)
             return
         }
+        if (selectMode) {
+            selectMode = false
+            selected.clear()
+            showHome()
+            return
+        }
         val b = backAction
         if (b != null) b() else moveTaskToBack(true)
     }
@@ -365,20 +380,45 @@ class MainActivity : Activity() {
         val waiting = db.all(false)
         val overdue = waiting.count { (System.currentTimeMillis() - it.created) / DAY >= warnDays() }
 
+        val sub = label(L.waiting(waiting.size, overdue), 13f, if (overdue > 0) red else textSub)
+
         val head = LinearLayout(this)
         head.orientation = LinearLayout.HORIZONTAL
         head.gravity = Gravity.CENTER_VERTICAL
-        val titles = LinearLayout(this)
-        titles.orientation = LinearLayout.VERTICAL
-        titles.addView(label("Mina's Kiosk DHL", 22f, Color.WHITE, true))
-        val sub = label(
-            L.waiting(waiting.size, overdue),
-            13f, if (overdue > 0) red else textSub
-        )
-        titles.addView(sub)
-        head.addView(titles, lin(0, WRAP, 1f))
-        val gear = icon(Ic.GEAR, 24, textMain) { showSettings() }
-        head.addView(gear, lin(dp(44), dp(44)))
+        if (selectMode) {
+            head.addView(icon(Ic.CLOSE, 24, textMain) {
+                selectMode = false
+                selected.clear()
+                showHome()
+            }, lin(dp(44), dp(44)))
+            head.addView(
+                label(L.selectedCount(selected.size), 18f, Color.WHITE, true),
+                lin(0, WRAP, 1f).also { it.marginStart = dp(8) }
+            )
+            head.addView(icon(Ic.TRASH, 24, red) {
+                val ids = ArrayList(selected)
+                if (ids.isEmpty()) return@icon
+                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .msg(L.deleteNConfirm(ids.size))
+                    .setPositiveButton(L.t("حذف")) { _, _ ->
+                        for (id in ids) db.get(id)?.let { wipe(it) }
+                        selected.clear()
+                        selectMode = false
+                        toast("تم الحذف")
+                        showHome()
+                    }
+                    .setNegativeButton(L.t("إلغاء"), null)
+                    .go()
+            }, lin(dp(44), dp(44)))
+        } else {
+            val titles = LinearLayout(this)
+            titles.orientation = LinearLayout.VERTICAL
+            titles.addView(label("Mina's Kiosk DHL", 22f, Color.WHITE, true))
+            titles.addView(sub)
+            head.addView(titles, lin(0, WRAP, 1f))
+            val gear = icon(Ic.GEAR, 24, textMain) { showSettings() }
+            head.addView(gear, lin(dp(44), dp(44)))
+        }
         col.addView(head)
 
         // search
@@ -416,8 +456,13 @@ class MainActivity : Activity() {
             homeTab = 1
             showHome()
         }
+        val tabStarred = chip("⭐ مفضلة", if (homeTab == 2) amber else chipBg, if (homeTab == 2) dark else Color.WHITE) {
+            homeTab = 2
+            showHome()
+        }
         tabs.addView(tabWaiting)
         tabs.addView(tabDone, lin(WRAP, WRAP).also { it.marginStart = dp(8) })
+        tabs.addView(tabStarred, lin(WRAP, WRAP).also { it.marginStart = dp(8) })
         col.addView(tabs, lin(WRAP, WRAP).also { it.topMargin = dp(12); it.bottomMargin = dp(8) })
 
         val list = ListView(this)
@@ -438,10 +483,14 @@ class MainActivity : Activity() {
             val od = w.count { (System.currentTimeMillis() - it.created) / DAY >= warnDays() }
             sub.text = L.waiting(w.size, od)
             sub.setTextColor(if (od > 0) red else textSub)
-            var shown = Search.filter(db.all(homeTab == 1), homeQuery)
+            var shown = Search.filter(if (homeTab == 2) db.starred() else db.all(homeTab == 1), homeQuery)
             if (homeTab == 0) shown = shown.sortedByDescending { it.dhlDelivered > 0 }
             adapter.set(shown)
-            empty.text = L.t(if (homeQuery.isNotBlank()) "لا نتائج مطابقة" else "لا توجد شحنات")
+            empty.text = L.t(
+                if (homeQuery.isNotBlank()) "لا نتائج مطابقة"
+                else if (homeTab == 2) "لا توجد شحنات مفضلة"
+                else "لا توجد شحنات"
+            )
             empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         }
         search.addTextChangedListener(object : TextWatcher {
@@ -492,12 +541,14 @@ class MainActivity : Activity() {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val p = items[position]
+            val isSelected = selected.contains(p.id)
             val row = LinearLayout(this@MainActivity)
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
-            row.background = rounded(card, 18)
+            row.background = rounded(if (isSelected) Color.rgb(74, 58, 24) else card, 18)
             row.setPadding(dp(10), dp(10), dp(14), dp(10))
 
+            val thumbBox = FrameLayout(this@MainActivity)
             val iv = ImageView(this@MainActivity)
             iv.scaleType = ImageView.ScaleType.CENTER_CROP
             iv.background = rounded(chipBg, 14)
@@ -509,7 +560,14 @@ class MainActivity : Activity() {
                     if (iv.tag == file && b != null) iv.setImageBitmap(b)
                 }
             }
-            row.addView(iv, lin(dp(76), dp(76)))
+            thumbBox.addView(iv, FrameLayout.LayoutParams(dp(76), dp(76)))
+            if (isSelected) {
+                val check = label("✓", 20f, Color.WHITE, true)
+                check.gravity = Gravity.CENTER
+                check.background = rounded(amber, 30)
+                thumbBox.addView(check, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+            }
+            row.addView(thumbBox, lin(dp(76), dp(76)))
 
             val col = LinearLayout(this@MainActivity)
             col.orientation = LinearLayout.VERTICAL
@@ -548,7 +606,30 @@ class MainActivity : Activity() {
             meta.addView(w)
             col.addView(meta)
             row.addView(col, lin(0, WRAP, 1f))
-            row.setOnClickListener { showDetail(p.id) }
+
+            fun toggleSelection() {
+                if (!selected.add(p.id)) selected.remove(p.id)
+                if (selected.isEmpty()) selectMode = false
+                showHome()
+            }
+
+            val star = icon(Ic.STAR, 22, if (p.starred) amber else textSub) {
+                if (selectMode) toggleSelection() else toggleStar(p)
+            }
+            star.filled = p.starred
+            row.addView(star, lin(dp(36), dp(36)).also { it.marginStart = dp(4) })
+
+            row.setOnClickListener {
+                if (selectMode) toggleSelection() else showDetail(p.id)
+            }
+            row.setOnLongClickListener {
+                if (!selectMode) {
+                    selectMode = true
+                    selected.add(p.id)
+                    showHome()
+                }
+                true
+            }
 
             val wrap = FrameLayout(this@MainActivity)
             wrap.setPadding(0, 0, 0, dp(8))
@@ -595,6 +676,7 @@ class MainActivity : Activity() {
                 draft.label = edit.label
                 draft.gid = edit.gid
                 draft.by = edit.by
+                draft.starred = edit.starred
             }
         }
         val editing = draft.editId != 0L
@@ -883,7 +965,8 @@ class MainActivity : Activity() {
                 draft.delivered,
                 if (draft.gid.isNotEmpty()) draft.gid else java.util.UUID.randomUUID().toString(),
                 System.currentTimeMillis(),
-                if (draft.editId != 0L) draft.by else Sync.who(this)
+                if (draft.editId != 0L) draft.by else Sync.who(this),
+                starred = draft.starred
             )
             val eid = draft.editId
             if (eid == 0L) db.insert(p) else db.update(p)
@@ -940,6 +1023,12 @@ class MainActivity : Activity() {
         head.gravity = Gravity.CENTER_VERTICAL
         head.addView(icon(Ic.BACK, 26, textMain) { showHome() }, lin(dp(44), dp(44)))
         head.addView(label("تفاصيل الشحنة", 20f, Color.WHITE, true), lin(0, WRAP, 1f))
+        val starBtn = icon(Ic.STAR, 26, if (p.starred) amber else textSub) {
+            toggleStar(p)
+            showDetail(p.id)
+        }
+        starBtn.filled = p.starred
+        head.addView(starBtn, lin(dp(44), dp(44)))
         col.addView(head)
 
         // images
