@@ -227,6 +227,17 @@ class MainActivity : Activity() {
         homeRefresh?.invoke()
     }
 
+    /** Remembers where the home list is scrolled to, so the next showHome() can put it back
+     *  instead of jumping to the top (used when rebuilding the screen for the same list, e.g.
+     *  toggling a selection, rather than switching tabs). */
+    private fun captureScroll() {
+        homeListView?.let { lv ->
+            pendingScrollPos = lv.firstVisiblePosition
+            pendingScrollTop = lv.getChildAt(0)?.top ?: 0
+        }
+        restoreScrollNext = true
+    }
+
     private fun startSync() {
         Sync.onChange = { homeRefresh?.invoke() }
         Sync.onNewParcel = { p ->
@@ -649,6 +660,7 @@ class MainActivity : Activity() {
             fun toggleSelection() {
                 if (!selected.add(p.id)) selected.remove(p.id)
                 if (selected.isEmpty()) selectMode = false
+                captureScroll()
                 showHome()
             }
 
@@ -662,11 +674,7 @@ class MainActivity : Activity() {
                 if (selectMode) {
                     toggleSelection()
                 } else {
-                    homeListView?.let { lv ->
-                        pendingScrollPos = lv.firstVisiblePosition
-                        pendingScrollTop = lv.getChildAt(0)?.top ?: 0
-                    }
-                    restoreScrollNext = true
+                    captureScroll()
                     showDetail(p.id)
                 }
             }
@@ -674,6 +682,7 @@ class MainActivity : Activity() {
                 if (!selectMode) {
                     selectMode = true
                     selected.add(p.id)
+                    captureScroll()
                     showHome()
                 }
                 true
