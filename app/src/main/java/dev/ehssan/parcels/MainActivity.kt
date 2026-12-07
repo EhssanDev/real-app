@@ -101,6 +101,10 @@ class MainActivity : Activity() {
     private var homeRefresh: (() -> Unit)? = null
     private var selectMode = false
     private val selected = mutableSetOf<Long>()
+    private var homeListView: ListView? = null
+    private var pendingScrollPos = 0
+    private var pendingScrollTop = 0
+    private var restoreScrollNext = false
     private var syncState = ""
     private var pendingOpenId = 0L
     private lateinit var rootView: FrameLayout
@@ -395,21 +399,46 @@ class MainActivity : Activity() {
                 label(L.selectedCount(selected.size), 18f, Color.WHITE, true),
                 lin(0, WRAP, 1f).also { it.marginStart = dp(8) }
             )
-            head.addView(icon(Ic.TRASH, 24, red) {
-                val ids = ArrayList(selected)
-                if (ids.isEmpty()) return@icon
-                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .msg(L.deleteNConfirm(ids.size))
-                    .setPositiveButton(L.t("حذف")) { _, _ ->
-                        for (id in ids) db.get(id)?.let { wipe(it) }
-                        selected.clear()
-                        selectMode = false
-                        toast("تم الحذف")
-                        showHome()
-                    }
-                    .setNegativeButton(L.t("إلغاء"), null)
-                    .go()
-            }, lin(dp(44), dp(44)))
+            if (homeTab == 0) {
+                head.addView(icon(Ic.DOWN, 24, green) {
+                    val ids = ArrayList(selected)
+                    if (ids.isEmpty()) return@icon
+                    AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .msg(L.moveNConfirm(ids.size))
+                        .setPositiveButton(L.t("نقل")) { _, _ ->
+                            for (id in ids) {
+                                db.get(id)?.let { p ->
+                                    if (p.delivered == 0L) {
+                                        p.delivered = System.currentTimeMillis()
+                                        touch(p)
+                                    }
+                                }
+                            }
+                            selected.clear()
+                            selectMode = false
+                            toast("تم النقل")
+                            showHome()
+                        }
+                        .setNegativeButton(L.t("إلغاء"), null)
+                        .go()
+                }, lin(dp(44), dp(44)))
+            } else {
+                head.addView(icon(Ic.TRASH, 24, red) {
+                    val ids = ArrayList(selected)
+                    if (ids.isEmpty()) return@icon
+                    AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .msg(L.deleteNConfirm(ids.size))
+                        .setPositiveButton(L.t("حذف")) { _, _ ->
+                            for (id in ids) db.get(id)?.let { wipe(it) }
+                            selected.clear()
+                            selectMode = false
+                            toast("تم الحذف")
+                            showHome()
+                        }
+                        .setNegativeButton(L.t("إلغاء"), null)
+                        .go()
+                }, lin(dp(44), dp(44)))
+            }
         } else {
             val titles = LinearLayout(this)
             titles.orientation = LinearLayout.VERTICAL
@@ -450,14 +479,17 @@ class MainActivity : Activity() {
         tabs.orientation = LinearLayout.HORIZONTAL
         val tabWaiting = chip("موجودة", if (homeTab == 0) amber else chipBg, if (homeTab == 0) dark else Color.WHITE) {
             homeTab = 0
+            selectMode = false; selected.clear()
             showHome()
         }
         val tabDone = chip("مسلّمة", if (homeTab == 1) amber else chipBg, if (homeTab == 1) dark else Color.WHITE) {
             homeTab = 1
+            selectMode = false; selected.clear()
             showHome()
         }
         val tabStarred = chip("⭐ مفضلة", if (homeTab == 2) amber else chipBg, if (homeTab == 2) dark else Color.WHITE) {
             homeTab = 2
+            selectMode = false; selected.clear()
             showHome()
         }
         tabs.addView(tabWaiting)
@@ -466,6 +498,7 @@ class MainActivity : Activity() {
         col.addView(tabs, lin(WRAP, WRAP).also { it.topMargin = dp(12); it.bottomMargin = dp(8) })
 
         val list = ListView(this)
+        homeListView = list
         list.divider = null
         list.clipToPadding = false
         list.setPadding(0, 0, 0, dp(110))
@@ -524,6 +557,12 @@ class MainActivity : Activity() {
 
         setScreen(screen)
         refresh()
+        if (restoreScrollNext) {
+            restoreScrollNext = false
+            val pos = pendingScrollPos
+            val top = pendingScrollTop
+            list.post { list.setSelectionFromTop(pos, top) }
+        }
         homeRefresh = { refresh() }
     }
 
@@ -620,7 +659,16 @@ class MainActivity : Activity() {
             row.addView(star, lin(dp(36), dp(36)).also { it.marginStart = dp(4) })
 
             row.setOnClickListener {
-                if (selectMode) toggleSelection() else showDetail(p.id)
+                if (selectMode) {
+                    toggleSelection()
+                } else {
+                    homeListView?.let { lv ->
+                        pendingScrollPos = lv.firstVisiblePosition
+                        pendingScrollTop = lv.getChildAt(0)?.top ?: 0
+                    }
+                    restoreScrollNext = true
+                    showDetail(p.id)
+                }
             }
             row.setOnLongClickListener {
                 if (!selectMode) {

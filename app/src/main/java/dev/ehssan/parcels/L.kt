@@ -65,6 +65,10 @@ object L {
         "حذف $n شحنة نهائياً مع صورها؟", "Delete $n parcel(s) and their photos permanently?",
         "$n Paket(e) samt Fotos endgültig löschen?"
     )
+    fun moveNConfirm(n: Int) = pick(
+        "نقل $n شحنة إلى المسلّمة؟", "Move $n parcel(s) to Delivered?",
+        "$n Paket(e) zu Übergeben verschieben?"
+    )
 
     private val map: Map<String, Array<String>> = mapOf(
         "تأكيد" to arrayOf("Confirm", "Bestätigen"),
@@ -152,6 +156,8 @@ object L {
         "إرجاع إلى الشحنات الموجودة" to arrayOf("Move back to waiting", "Zurück zu vorhandenen Paketen"),
         "تعديل" to arrayOf("Edit", "Bearbeiten"),
         "حذف" to arrayOf("Delete", "Löschen"),
+        "نقل" to arrayOf("Move", "Verschieben"),
+        "تم النقل" to arrayOf("Moved", "Verschoben"),
         "حذف هذه الشحنة نهائياً مع صورها؟" to arrayOf(
             "Delete this parcel and its photos permanently?",
             "Dieses Paket samt Fotos endgültig löschen?"
